@@ -36,6 +36,7 @@ def load_graph_loader(dataname,train_data_path,val_data_path,test_data_path,devi
     file_train_path= os.path.join('./split_datas/'+dataname+'/',train_data_path)
     file_val_path= os.path.join('./split_datas/'+dataname+'/',val_data_path)
     file_test_path= os.path.join('./split_datas/'+dataname+'/',test_data_path)
+    print("start  open train file!!!")
     with open(file_train_path, 'rb') as f:
         train_graph_list = pickle.load(f)
 
@@ -50,10 +51,6 @@ def load_graph_loader(dataname,train_data_path,val_data_path,test_data_path,devi
     train_graph_list=[graph.to(device) for graph in train_graph_list]
     val_graph_list=[graph.to(device) for graph in val_graph_list]
     test_graph_list=[graph.to(device) for graph in test_graph_list]
-
-    # for i in train_graph_list:
-    #     print(f'train_graph_nodes:{i.x.shape[0]}')
-    
     
     loader_train = DataLoader(train_graph_list, batch_size = train_batch_size, shuffle=True)
     loader_val = DataLoader(val_graph_list, batch_size =val_batch_size, shuffle=False)
