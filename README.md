@@ -1,16 +1,16 @@
 
 
-## Overview
+## TTPR
+This repository contains the code implementation of the paper: TTPR: A Two-stage Topology-based Prompting Reinforcement Framework for Few-shot Graph Learning, which is submitted to WWW2026.
 
-we propose TTPR, a Two-stage Topology-based PromptingReinforcement framework for few-shot graph learning. In
-TTPR, we formulate topology-based prompting configuration as a combinatorial optimization problem and tackle it using a phased Reinforcement Learning (RL) approach with a decomposition mechanism.
+In this paper, we formulate topology-based prompting configuration as a combinatorial optimization problem and tackle it using a phased Reinforcement Learning (RL) approach-TTPR with a decomposition mechanism.
 
 ![Architecture of TTPR](./framework.png)
 
 ## Requirements
 
 The core packages are as below:
-
+* python==3.12
 * numpy==2.1.1
 * networkx==3.3
 * scikit-learn==1.5.2
@@ -23,8 +23,9 @@ The core packages are as below:
 
 ## Datasets
 
-For `wikics, photo, citeseer` datasets, you can download them from [dataset](https://drive.google.com/drive/folders/1bSRCZxt0c11A3717DYDjO112fo_zC8Ec?usp=sharing) and put them in `TAG_data/dataset_name/`.
-Other datasets can be obtained in [https://github.com/XiaoxinHe/TAPE](https://github.com/XiaoxinHe/TAPE). Each dataset is saved as `.pt` file.
+For node-level `Cora, CiteSeer, PubMed, Computers, Photo` datasets, you can download them from [dataset](https://drive.google.com/drive/folders/1bSRCZxt0c11A3717DYDjO112fo_zC8Ec?usp=sharing) and put them in `node-level/dataset/`. Please put 'Cora, CiteSeer, PubMed' into `node-level/dataset/Planetoid` and 'Computers, Photo` into `node-level/dataset/Amazon`.
+
+For edge-level 'BACE, BBBP, Tox21, ToxCast, SIDER, MUV, HIV, ClinTox' datasets, you can download them from [dataset] (https://drive.google.com/drive/folders/1bSRCZxt0c11A3717DYDjO112fo_zC8Ec?usp=sharing) and put them in `edge-level/dataset`.
 
 ## Pretrained Language Models
 We use BERT-large, RoBERTa-large, DeBERTa-base as our lm-backbone. You can download these models from huggingface:
