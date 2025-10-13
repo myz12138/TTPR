@@ -1,6 +1,7 @@
 
 
 ## TTPR
+This repository contains the code implementation of the paper: **TTPR: A Two-stage Topology-based Prompting Reinforcement Framework for Few-shot Graph Learning**, which is submitted to WWW2026.
 
 In this paper, we formulate topology-based prompting configuration as a combinatorial optimization problem and tackle it using a phased Reinforcement Learning (RL) approach-TTPR with a decomposition mechanism.
 
