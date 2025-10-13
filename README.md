@@ -44,7 +44,7 @@ Our pre-trained GNN models include [GPPT](https://github.com/MingChen-Sun/GPPT),
 * [node-level](https://huggingface.co/OurGraph/TTPR/tree/main/pre_trained_gnn)
 * [graph-level](https://huggingface.co/OurGraph/TTPR/tree/main/pretrained_models)
 
-Please place each pre-trained model file in the corresponding folder `node-level/pre_trained_gnn/` for node-level tasks and `graph-level/pretrained_models/` for graph-level tasks to facilitate demo training. You can also train your own GNN models based on the parameter settings in files `./node-level/pretrain_gppt.py`, `./node-level/pretrain_gprompt.py`, and `./graph-level/pretrain.py` for each task.
+Please place each pre-trained model file in the corresponding folder `node-level/pre_trained_gnn/` for node-level tasks and `graph-level/pretrained_models/` for graph-level tasks to facilitate demo training. You can also train your own GNN models based on the parameter settings in files `./node-level/pretrain_gppt.py`, `./node-level/pretrain_gprompt.py`, `./node-level/run_pretrain.sh` and `./graph-level/pretrain.py` for each task.
 
 ## Induced datas
 
