@@ -34,7 +34,7 @@ The core packages for graph-level tasks are as below:
 
 For node-level `Cora, CiteSeer, PubMed, Computers, Photo` datasets, you can download them from [dataset](https://github.com/JasonZhujp/RELIEF/tree/main/node_level/dataset) and put them in `node-level/dataset/`. 
 
-For edge-level, all datasets are referenced from the paper Strategies for Pre-training Graph Neural Networks and are available at their [repositery](https://github.com/snap-stanford/pretrain-gnns/tree/master/chem). Please download the chemistry dataset and unzip it into `graph-level/dataset`.
+For graph-level, all datasets are referenced from the paper Strategies for Pre-training Graph Neural Networks and are available at their [repositery](https://github.com/snap-stanford/pretrain-gnns/tree/master/chem). Please download the chemistry dataset and unzip it into `graph-level/dataset`.
 
 
 ## Pre-trained Models
@@ -56,6 +56,6 @@ We provide the subgraph-induced-datas (following [RELIEF](https://huggingface.co
 ### 1. node-level 
 Use `run_TTPR.sh` under folder `node-level` to run the codes in `./node-level/main.py` and fine-tuning for node-level downstream task on each dataset. 
 
-### 2. main.py
+### 2. graph-level.py
 Use `run_TTPR.sh` under folder `graph-level` to run the codes in `./graph-level/main.py` and fine-tuning for graph-level downstream task on each dataset. 
 
