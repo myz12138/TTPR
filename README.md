@@ -27,21 +27,19 @@ For node-level `Cora, CiteSeer, PubMed, Computers, Photo` datasets, you can down
 
 For edge-level, all datasets are referenced from the paper Strategies for Pre-training Graph Neural Networks and are available at their [repositery](https://github.com/snap-stanford/pretrain-gnns/tree/master/chem). Please download the chemistry dataset and unzip it into `graph-level/dataset`.
 
-## Baselines
 
-Our We compare TTPR with a range of representative baselines, including [dataset](https://github.com/JasonZhujp/RELIEF/tree/main/node_level/dataset)
 ## Pre-trained Models
 
-Our pre-trained GNN models include [GPPT](https://github.com/MingChen-Sun/GPPT), [GPrompt](https://github.com/Starlien95/GraphPrompt) for node-level task. GPPT used masked edge prediction which is a binary classification pretext task, whereas GraphPrompt used contrastive learning, which determines positive and negative node pairs based on edge connectivity. For graph-level tasks, we employ Deep Graph Infomax, Attribute Masking, Context Prediction and Graph Contrastive Learning strategies. We have trained these models as example files and you can download these models from huggingface:
+Our pre-trained GNN models include [GPPT](https://github.com/MingChen-Sun/GPPT), [GPrompt](https://github.com/Starlien95/GraphPrompt) for node-level task. For graph-level tasks, we employ Deep Graph Infomax, Attribute Masking, Context Prediction and Graph Contrastive Learning strategies. We have trained these models as example files and you can download these models from huggingface:
 
 * [node-level](https://huggingface.co/OurGraph/TTPR/tree/main/pre_trained_gnn)
 * [graph-level](https://huggingface.co/OurGraph/TTPR/tree/main/pretrained_models)
 
-Please place each pre-trained model file in the corresponding folder `node-level/pre_trained_gnn` for node-level tasks and `graph-level/pretrained_models` for graph-level tasks, to facilitate demo training. 
+Please place each pre-trained model file in the corresponding folder `node-level/pre_trained_gnn` for node-level tasks and `graph-level/pretrained_models` for graph-level tasks to facilitate demo training. 
 
 ## Induced datas
 
-We provide the example of node-induced-datas in huggingface for node-level task and you can download from  [induced_datas](https://huggingface.co/OurGraph/TTPR/tree/main/induced_datas). Please put files into folder `node-level/induced_datas` for facilitate demo training.
+We provide the example of subgraph-induced-datas (following [RELIEF](https://huggingface.co/OurGraph/TTPR/tree/main/pre_trained_gnn)) in huggingface for node-level task and you can download from  [induced_datas](https://huggingface.co/OurGraph/TTPR/tree/main/induced_datas). Please put files into folder `node-level/induced_datas` for facilitate demo training.
 
 
 ## Running Commands
