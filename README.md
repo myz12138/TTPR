@@ -27,6 +27,9 @@ For node-level `Cora, CiteSeer, PubMed, Computers, Photo` datasets, you can down
 
 For edge-level, all datasets are referenced from the paper Strategies for Pre-training Graph Neural Networks and are available at their [repositery](https://github.com/snap-stanford/pretrain-gnns/tree/master/chem). Please download the chemistry dataset and unzip it into `graph-level/dataset`.
 
+## Baselines
+
+Our We compare TTPR with a range of representative baselines, including [dataset](https://github.com/JasonZhujp/RELIEF/tree/main/node_level/dataset)
 ## Pre-trained Models
 
 Our pre-trained GNN models include [GPPT](https://github.com/MingChen-Sun/GPPT), [GPrompt](https://github.com/Starlien95/GraphPrompt) for node-level task. GPPT used masked edge prediction which is a binary classification pretext task, whereas GraphPrompt used contrastive learning, which determines positive and negative node pairs based on edge connectivity. For graph-level tasks, we employ Deep Graph Infomax, Attribute Masking, Context Prediction and Graph Contrastive Learning strategies. We have trained these models as example files and you can download these models from huggingface:
