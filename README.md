@@ -23,22 +23,29 @@ The core packages are as below:
 
 ## Datasets
 
-For node-level `Cora, CiteSeer, PubMed, Computers, Photo` datasets, you can download them from [dataset](https://drive.google.com/drive/folders/1bSRCZxt0c11A3717DYDjO112fo_zC8Ec?usp=sharing) and put them in `node-level/dataset/`. Please put 'Cora, CiteSeer, PubMed' into `node-level/dataset/Planetoid` and 'Computers, Photo` into `node-level/dataset/Amazon`.
+For node-level `Cora, CiteSeer, PubMed, Computers, Photo` datasets, you can download them from [dataset](https://github.com/JasonZhujp/RELIEF/tree/main/node_level/dataset) and put them in `node-level/dataset/`. 
 
 For edge-level, all datasets are referenced from the paper Strategies for Pre-training Graph Neural Networks and are available at their [repositery](https://github.com/snap-stanford/pretrain-gnns/tree/master/chem). Please download the chemistry dataset and unzip it into `graph-level/dataset`.
 
-## Pretrained Language Models
-We use BERT-large, RoBERTa-large, DeBERTa-base as our lm-backbone. You can download these models from huggingface:
+## Pre-trained Models
 
-* [BERT-large](https://huggingface.co/google-bert/bert-large-uncased)
-* [RoBERTa-large](https://huggingface.co/FacebookAI/roberta-large)
-* [DeBERTa-base](https://huggingface.co/microsoft/deberta-base)
+Our pre-trained GNN models include GPPT, GPrompt for node-level task and Deep Graph Infomax, Attribute Masking, Context Prediction and Graph Contrastive Learning strategies for graph-level task. We have trained these models as example files and you can download these models from huggingface:
+
+* [node-level](https://huggingface.co/OurGraph/TTPR/tree/main/pre_trained_gnn)
+* [graph-level](https://huggingface.co/OurGraph/TTPR/tree/main/pretrained_models)
+
+Please put each folder of pre-trained file into `node-level/pre_trained_gnn` and `graph-level/pretrained_models` for demo training. 
+
+## Induced datas
+
+We provide the example of node-induced-datas in huggingface for node-level task and you can download from  [induced_datas](https://huggingface.co/OurGraph/TTPR/tree/main/induced_datas). Please put files into folder `node-level/induced_datas` for demo training.
+
 
 ## Running Commands
 
-### 1. lm_ft.py
-Use `run_lm.sh` to run the codes in `./src/LM/lm_ft.py` and fine-tuning the LM.
+### 1. node-level 
+Use `run_TTPR.sh` under folder `node-level` to run the codes in `./node-level/main.py` and fine-tuning for node-level downstream task on each dataset. 
 
 ### 2. main.py
-Use `run.sh` to run the codes in `main.py` and reproduce the published results. Please refer to the content listed in the appendix of our paper for parameter adjustments for different datasets.
+Use `run_TTPR.sh` under folder `graph-level` to run the codes in `./graph-level/main.py` and fine-tuning for graph-level downstream task on each dataset. 
 
