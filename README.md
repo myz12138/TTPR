@@ -25,7 +25,7 @@ The core packages are as below:
 
 For node-level `Cora, CiteSeer, PubMed, Computers, Photo` datasets, you can download them from [dataset](https://drive.google.com/drive/folders/1bSRCZxt0c11A3717DYDjO112fo_zC8Ec?usp=sharing) and put them in `node-level/dataset/`. Please put 'Cora, CiteSeer, PubMed' into `node-level/dataset/Planetoid` and 'Computers, Photo` into `node-level/dataset/Amazon`.
 
-For edge-level 'BACE, BBBP, Tox21, ToxCast, SIDER, MUV, HIV, ClinTox' datasets, you can download them from [dataset] (https://drive.google.com/drive/folders/1bSRCZxt0c11A3717DYDjO112fo_zC8Ec?usp=sharing) and put them in `edge-level/dataset`.
+For edge-level, all datasets are referenced from the paper Strategies for Pre-training Graph Neural Networks and are available at their [repositery](https://github.com/snap-stanford/pretrain-gnns/tree/master/chem). Please download the chemistry dataset and unzip it into `graph-level/dataset`.
 
 ## Pretrained Language Models
 We use BERT-large, RoBERTa-large, DeBERTa-base as our lm-backbone. You can download these models from huggingface:
