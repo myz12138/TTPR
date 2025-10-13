@@ -29,16 +29,16 @@ For edge-level, all datasets are referenced from the paper Strategies for Pre-tr
 
 ## Pre-trained Models
 
-Our pre-trained GNN models include GPPT, GPrompt for node-level task and Deep Graph Infomax, Attribute Masking, Context Prediction and Graph Contrastive Learning strategies for graph-level task. We have trained these models as example files and you can download these models from huggingface:
+Our pre-trained GNN models include [GPPT](https://github.com/MingChen-Sun/GPPT), [GPrompt](https://github.com/Starlien95/GraphPrompt) for node-level task. GPPT used masked edge prediction which is a binary classification pretext task, whereas GraphPrompt used contrastive learning, which determines positive and negative node pairs based on edge connectivity. For graph-level tasks, we employ Deep Graph Infomax, Attribute Masking, Context Prediction and Graph Contrastive Learning strategies. We have trained these models as example files and you can download these models from huggingface:
 
 * [node-level](https://huggingface.co/OurGraph/TTPR/tree/main/pre_trained_gnn)
 * [graph-level](https://huggingface.co/OurGraph/TTPR/tree/main/pretrained_models)
 
-Please put each folder of pre-trained file into `node-level/pre_trained_gnn` and `graph-level/pretrained_models` for demo training. 
+Please place each pre-trained model file in the corresponding folder `node-level/pre_trained_gnn` for node-level tasks and `graph-level/pretrained_models` for graph-level tasks, to facilitate demo training. 
 
 ## Induced datas
 
-We provide the example of node-induced-datas in huggingface for node-level task and you can download from  [induced_datas](https://huggingface.co/OurGraph/TTPR/tree/main/induced_datas). Please put files into folder `node-level/induced_datas` for demo training.
+We provide the example of node-induced-datas in huggingface for node-level task and you can download from  [induced_datas](https://huggingface.co/OurGraph/TTPR/tree/main/induced_datas). Please put files into folder `node-level/induced_datas` for facilitate demo training.
 
 
 ## Running Commands
