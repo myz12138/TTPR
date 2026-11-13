@@ -48,7 +48,7 @@ Please place each pre-trained model file in the corresponding folder `node-level
 
 ## Induced datas
 
-We provide the subgraph-induced-datas (following [RELIEF](https://huggingface.co/OurGraph/TTPR/tree/main/pre_trained_gnn)) in huggingface for node-level task and you can download from  [induced_datas](https://huggingface.co/OurGraph/TTPR/tree/main/induced_datas). Please put files into folder `node-level/induced_datas` for facilitate demo training.
+We provide the subgraph-induced-datas (following [RELIEF](https://huggingface.co/OurGraph/TTPR/tree/main/pre_trained_gnn)) in huggingface for node-level task and you can download from  [induced_datas](https://huggingface.co/OurGraph/TTPR/tree/main/induced_datas). Please place the induced subgraph files in `node-level/split_datas/<dataset>/`, for example, `node-level/split_datas/Cora/`.
 
 
 ## Running Commands

@@ -156,7 +156,7 @@ class PromptedGNN(torch.nn.Module):
 
 
 class GNNBasedNet(torch.nn.Module):
-    def __init__(self, emb_dim, gnn_layers,num_tasks, JK='last', graph_pooling='mean', head_layer=3):
+    def __init__(self, emb_dim, gnn_layers,num_tasks, JK='last', graph_pooling='mean', head_layer=2, task_hidden_dim=128):
         super().__init__()
         self.emb_dim = emb_dim
         self.num_tasks = num_tasks
@@ -189,23 +189,16 @@ class GNNBasedNet(torch.nn.Module):
             self.mult = 2
         else:
             self.mult = 1
+        input_dim = self.mult * self.emb_dim
         if self.JK == "concat":
-            self.linears = torch.nn.ModuleList()
-            for _ in range(head_layer - 1):
-                self.linears.append(torch.nn.Linear(self.mult * (self.num_layer + 1) * self.emb_dim,
-                                                    self.mult * (self.num_layer + 1) * self.emb_dim))
-                self.linears.append(torch.nn.ReLU())
-            self.linears.append(torch.nn.Linear(self.mult * (self.num_layer + 1) * self.emb_dim, self.num_tasks))
-        else:
-            self.linears = torch.nn.ModuleList()
-            for _ in range(head_layer - 1):
-                self.linears.append(torch.nn.Linear(self.mult * self.emb_dim, self.mult * self.emb_dim))
-                self.linears[-1].reset_parameters()
-                self.linears.append(torch.nn.ReLU())
-            self.linears.append(torch.nn.Linear(self.mult * self.emb_dim, self.num_tasks))
-            self.linears[-1].reset_parameters()
-        
-    
+            input_dim *= self.num_layer + 1
+        self.linears = torch.nn.ModuleList()
+        for _ in range(head_layer - 1):
+            self.linears.append(torch.nn.Linear(input_dim, task_hidden_dim))
+            self.linears.append(torch.nn.ReLU())
+            input_dim = task_hidden_dim
+        self.linears.append(torch.nn.Linear(input_dim, self.num_tasks))
+
     def forward(self, emb):
         #emb = self.pool(node_representation, batch)  # (batchsize, emb_dim)
         for i in range(len(self.linears)):

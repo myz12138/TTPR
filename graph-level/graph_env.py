@@ -21,15 +21,11 @@ class GraphPromptEnv(nn.Module):
         self.current_prompt_nodes = None
         self.current_prompt_features = None
         
-    def reset(self, connection_policy, graph_batch):
-        
-        if self.current_prompt_nodes ==None:
-            self.current_prompt_nodes = torch.randint(
-                1, self.max_prompt_nodes+1, (1,), device=self.device
-            ).item()
-            self.current_prompt_features =torch.randn( self.current_prompt_nodes, self.gnn.emb_dim, device=self.device,requires_grad=True)
-      
-        return self.reset_with_connection_policy(connection_policy, graph_batch, deterministic=True)
+    def reset(self, connection_policy, graph_batch, initialize=False):
+        if initialize or self.current_prompt_nodes is None:
+            self.current_prompt_nodes = (self.max_prompt_nodes + 1) // 2
+            self.current_prompt_features = torch.randn(self.current_prompt_nodes, self.gnn.emb_dim, device=self.device)
+        return self.reset_with_connection_policy(connection_policy, graph_batch)
     
     def reset_with_connection_policy(self, connection_policy, graph_batch, deterministic=True):
         graph_batch = graph_batch.to(self.device)
@@ -38,6 +34,7 @@ class GraphPromptEnv(nn.Module):
         self.max_attr = []
 
         log_probs, entropys=[],[]
+        self.connection_actions, self.connection_probs = [], []
         all_add_attr=[]
         for i in range(graph_batch.num_graphs):
             adj = graph_batch[i].edge_index.clone()
@@ -55,6 +52,8 @@ class GraphPromptEnv(nn.Module):
                 self.current_prompt_features,
                 training=True
             )
+            self.connection_actions.append(connections.detach())
+            self.connection_probs.append(connection_policy.connection_probs.detach())
             log_probs.append(log_probs_i)
             entropys.append(entropys_i)
 
@@ -73,7 +72,7 @@ class GraphPromptEnv(nn.Module):
                         add_attr.append(attrs_pn[j,k])
                         add_attr.append(attrs_pn[j,k])
                         
-                for k in range(connections.size(0)):
+                for k in range(j + 1, connections.size(0)):
                     if j != k and connections[j, num_nodes + k] == 1:
                         other_prompt_idx = num_nodes + k
                         add_edge = torch.tensor(

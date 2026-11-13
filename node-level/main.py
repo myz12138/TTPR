@@ -70,10 +70,12 @@ def train_rl_gnn(dataname, pre_train_path, device, args):
             'inppo_value_lr': args.inppo_value_lr,
             'task_lr': args.task_lr,
             'gamma': args.gamma,
+            'gae_lambda': args.gae_lambda,
             'clip_param': args.clip_param,
             'coeff_ent': args.coeff_ent,
-            'connection_threshold': 0.1,
+            'connection_threshold': 0.01,
             'inppo_trajectory_length': args.inppo_trajectory_length,
+            'inppo_incremental_steps': args.inppo_incremental_steps,
             'crpo_policy_e_lr': args.crpo_policy_e_lr, 
             'crpo_samples_size': args.crpo_samples_size, 
             'crpo_group_size':args.crpo_group_size
@@ -82,7 +84,7 @@ def train_rl_gnn(dataname, pre_train_path, device, args):
    
     if args.checkpoint_eval:
         best_node_count, best_node_feature = load_checkpoint(
-                "./logs/{}/{}_best_model_{}_shot_{}.pt".format(args.dataname,args.dataname,args.pretrained_method,args.shot_number),  
+                "./logs/model/{}/{}_best_model_{}_shot_{}.pt".format(args.dataname,args.dataname,args.pretrained_method,args.shot_number),  
                 device,
                 node_policy,
                 critic,
@@ -110,8 +112,7 @@ def train_rl_gnn(dataname, pre_train_path, device, args):
         print(f'start training!!!!!!!!!')
         best_val_acc, best_test_acc,best_val_f1,best_test_f1 = 0, 0, 0, 0
         
-        env.current_prompt_nodes = torch.randint(1, env.max_prompt_nodes+1, 
-                                                (1,), device=device, requires_grad=False).item()
+        env.current_prompt_nodes = (env.max_prompt_nodes + 1) // 2
 
         env.current_prompt_features = torch.randn((env.current_prompt_nodes, 
                                                 env.gnn.input_dim), 
@@ -134,6 +135,7 @@ def train_rl_gnn(dataname, pre_train_path, device, args):
                 agent.update_stage2()
 
 
+            node_count, prompt_features = env.current_prompt_nodes, env.current_prompt_features
             full_batch = Batch.from_data_list(all_graphs) 
             for epo,train_batch in enumerate(train_loader):
                 _ = agent.update_task(args.inppo_incremental_steps, train_batch, train=True)
@@ -152,10 +154,14 @@ def train_rl_gnn(dataname, pre_train_path, device, args):
             
             print(f'Epoch:{epoch} | train_f1:{train_f1} |  val_f1:{val_f1} |  test_f1:{test_f1}')
             print(f'-----------------------------------------------------------------------------------------------------')
-            writer.add_scalar('stage2/train_acc/train_f1', train_acc,train_f1, epoch)
-            writer.add_scalar('stage2/val_acc/val_f1', val_acc,val_f1, epoch)
-            writer.add_scalar('stage2/test_acc/test_f1',test_acc,test_f1, epoch)
+            writer.add_scalar('stage2/train_acc', train_acc, epoch)
+            writer.add_scalar('stage2/train_f1', train_f1, epoch)
+            writer.add_scalar('stage2/val_acc', val_acc, epoch)
+            writer.add_scalar('stage2/val_f1', val_f1, epoch)
+            writer.add_scalar('stage2/test_acc', test_acc, epoch)
+            writer.add_scalar('stage2/test_f1', test_f1, epoch)
             
+            env.current_prompt_nodes, env.current_prompt_features = node_count, prompt_features
             if val_acc > best_val_acc:
                 best_val_acc = val_acc
                 best_test_acc = test_acc
@@ -221,13 +227,13 @@ def set_args():
     parser.add_argument('--pretrained_path', type=str, default=".Photo/Gprompt_Photo_GIN2_svd100_hid128(lr0.005_0_e100).pth" , help='name of pretrain_gnn_file.')
     parser.add_argument('--pretrained_method', type=str, default='Gprompt', help='name of pretrain method.')
     parser.add_argument('--shot_number', type=int, default=10,help='Number of shot for each class')
-    parser.add_argument('--max_prompt_nodes', type=int, default=10,help='Max prompt node count.')
+    parser.add_argument('--max_prompt_nodes', type=int, default=5, choices=[3, 5, 7, 9, 11],help='Max prompt node count.')
     parser.add_argument('--graph_state', type=bool, default=True,help='whether use subgraph embs as state.')
     parser.add_argument('--num_epochs', type=int, default=50,help='Number of training epochs.')
-    parser.add_argument('--crpo_samples_size', type=int, default=64,help='The sample number of connection groups, which will be split to crpo_group_size as minibatch to update via CRPO.')
-    parser.add_argument('--crpo_group_size', type=int, default=16,help='Group Size K in the second stage.')
-    parser.add_argument('--inppo_incremental_steps', type=int, default=50,help='The sample number of incremental node trajectories, which will be split to trajectory_length as minibatch to update via INPPO.')
-    parser.add_argument('--inppo_trajectory_length', type=int, default=20,help='trajectory length L in the first stage.')
+    parser.add_argument('--crpo_samples_size', type=int, default=64, choices=[2, 4, 8, 16, 32, 64],help='Number of connection patterns K sampled per input.')
+    parser.add_argument('--crpo_group_size', type=int, default=10, choices=[5, 10, 15, 20],help='Minibatch size for CRPO updates.')
+    parser.add_argument('--inppo_incremental_steps', type=int, default=20, choices=[5, 10, 15, 20, 25, 30],help='Number of node-policy rollout steps L.')
+    parser.add_argument('--inppo_trajectory_length', type=int, default=20, choices=[5, 10, 15, 20],help='Minibatch size for INPPO updates.')
     parser.add_argument('--train_batch_size', type=int, default=16,help='training batch size.')
     parser.add_argument('--val_batch_size', type=int, default=100, help='Validation and testing batch size.')
     parser.add_argument('--inppo_policy_lr', type=float, default=5e-3, help='Learning rate of the policy Πn and Πn update by inppo.')
@@ -236,6 +242,7 @@ def set_args():
     parser.add_argument('--task_lr', type=float, default=1e-2, help='Learning rate of the tasknet')
     parser.add_argument('--clip_param', type=float, default=0.2, help='clamp of new_log_prob/old_log_prob.')
     parser.add_argument('--coeff_ent', type=float, default=0.01, help='coeff parameter of entropy loss.')
+    parser.add_argument('--gae_lambda', type=float, default=0.95, choices=[0.90, 0.95, 1.00], help='GAE coefficient lambda.')
     parser.add_argument('--gamma', type=float, default=0.99, help='Discounted of future rewards.')
     parser.add_argument('--task_hidden_dim', type=int, default=128,help='dim of hidden layers of the tasknet.')
     parser.add_argument('--gnn_hidden_dim', type=int, default=128,help='dim of hidden layers of the gnn.')
@@ -267,9 +274,9 @@ if __name__ == "__main__":
         best_test_f1.append(seed_test_f1)
     
     mean_best_val_acc,mean_best_val_f1,mean_best_test_acc,mean_best_test_f1=sum(best_val_acc)/len(best_val_acc),sum(best_val_f1)/len(best_val_f1),sum(best_test_acc)/len(best_test_acc),sum(best_test_f1)/len(best_test_f1)
-    var_best_val_acc,var_best_val_f1,var_best_test_acc,var_best_test_f1= max(mean_best_val_acc-min(best_val_acc),max(best_val_acc)-mean_best_val_acc),\
-                                                                        max(mean_best_val_f1-min(best_val_f1),max(best_val_f1)-mean_best_val_f1),\
-                                                                           max(mean_best_test_acc-min(best_test_acc),max(best_test_acc)-mean_best_test_acc),\
-                                                                            max(mean_best_test_f1-min(best_test_f1),max(best_test_f1)-mean_best_test_f1),
+    std_best_val_acc = np.std(best_val_acc, ddof=0)
+    std_best_val_f1 = np.std(best_val_f1, ddof=0)
+    std_best_test_acc = np.std(best_test_acc, ddof=0)
+    std_best_test_f1 = np.std(best_test_f1, ddof=0)
     print(f"Training finished!! | best validation acc: {mean_best_val_acc:.4f}| best_Test acc: {mean_best_test_acc:.4f} | best_Val f1:{mean_best_val_f1:.4f} | best_Test f1:{mean_best_test_f1:.4f} ")
-    print(f"Training finished!! | var validation acc: {var_best_val_acc:.4f}| best_Test acc: {var_best_test_acc:.4f} | best_Val f1:{var_best_val_f1:.4f} | best_Test f1:{var_best_test_f1:.4f} ")
+    print(f"Training finished!! | std validation acc: {std_best_val_acc:.4f}| best_Test acc: {std_best_test_acc:.4f} | best_Val f1:{std_best_val_f1:.4f} | best_Test f1:{std_best_test_f1:.4f} ")

@@ -10,7 +10,7 @@ criterion = nn.BCEWithLogitsLoss(reduction="none")
 
 class INPPOGraphAgent:
     def __init__(self, actor, critic, task_layer, env, device, graph_state,
-                 inppo_policy_lr, inppo_value_lr, task_lr,gamma, clip_param, coeff_ent, inppo_trajectory_length):
+                 inppo_policy_lr, inppo_value_lr, task_lr,gamma, clip_param, coeff_ent, inppo_trajectory_length, gae_lambda=0.95):
         self.actor = actor
         self.critic = critic
         self.task_layer = task_layer
@@ -18,11 +18,12 @@ class INPPOGraphAgent:
         self.device = device
         self.graph_state=graph_state
         self.gamma = gamma
+        self.gae_lambda = gae_lambda
         self.clip_param = clip_param
         self.coeff_ent = coeff_ent
         self.inppo_trajectory_length = inppo_trajectory_length
         param_group = []
-        param_group.append({"name": "actor", "params": self.actor.parameters(), "lr": inppo_policy_lr})
+        param_group.append({"name": "actor", "params": self.actor.policy_parameters(), "lr": inppo_policy_lr})
         param_group.append({"name": "critic", "params": self.critic.parameters(), "lr": inppo_value_lr})
         
         self.optimizer = optim.Adam(param_group, eps=1e-5)
@@ -30,76 +31,56 @@ class INPPOGraphAgent:
         
         self.buffer = []
         
-    def collect_trajectories(self, inppo_incremental_steps, graph_batch, connection_policy, eval_flag=False):
-        num_graphs = graph_batch.num_graphs
-        rewards = []
-        values = []
-        log_probs = []
-        entropys = []
-        states = []
-        actions = []
-        dones = []
-    
-        central_nodes=[graph_batch[i].subgraph_idx.item() for i in range(graph_batch.num_graphs)]
-        state, _, _ = self.env.reset(connection_policy, graph_batch)
-    
+    def collect_trajectories(self, inppo_incremental_steps, graph_batch, connection_policy, eval_flag=False, initialize=False):
+        rewards, values, log_probs, entropys = [], [], [], []
+        states, actions, dones = [], [], []
+        graph_batch = graph_batch.to(self.device)
+        with torch.no_grad():
+            state, _, _ = self.env.reset(connection_policy, graph_batch, initialize=initialize)
+        if not eval_flag:
+            self.old_actor = copy.deepcopy(self.actor)
         for step in range(inppo_incremental_steps):
-    
             with torch.no_grad():
-                node_sample, action_log_prob, node_entropy, prompt_features =self.actor(state['graph_embs'])
-                value =self.critic(state['graph_embs']).squeeze()
-
-            action = (node_sample, prompt_features)
-            reward=self.get_reward(state,graph_batch,central_nodes)
+                node_sample, log_prob, entropy, prompt_features = self.actor(state['graph_embs'], state['prompt_nodes'])
+                value = self.critic(state['graph_embs']).mean()
+                action = (node_sample, prompt_features)
+                next_state = self.env.step_with_node_policy(connection_policy, action, graph_batch)
+                central_nodes = [graph_batch[i].subgraph_idx.item() for i in range(graph_batch.num_graphs)]
+                reward = self.get_reward(next_state, graph_batch, central_nodes)
             states.append(state)
             actions.append(action)
-            rewards.append(reward)
+            rewards.append(reward.mean())
             values.append(value)
-            log_probs.append(action_log_prob)
-            entropys.append(node_entropy)
-            dones.append(torch.zeros(num_graphs, device=self.device))  
-
-            if step != inppo_incremental_steps :
-                state = self.env.step_with_node_policy(connection_policy, action, graph_batch)
-
-        rewards = torch.stack(rewards, dim=1)
-        values = torch.stack(values, dim=1)
-        log_probs = torch.stack(log_probs, dim=1)
-        entropys = torch.stack(entropys, dim=1)
-        dones = torch.stack(dones, dim=1)
-
+            log_probs.append(log_prob)
+            entropys.append(entropy)
+            dones.append(float(step == inppo_incremental_steps - 1))
+            state = next_state
+        nodes = [s['prompt_nodes'] for s in states] + [state['prompt_nodes']]
         if eval_flag:
-            return state, [s['prompt_nodes'] for s in states]
-        else:
-            advantages, returns = self.compute_advantages(rewards, values, dones)
-            batch = {
-                'states': states,
-                'actions': actions,
-                'old_log_probs': log_probs.detach(),
-                'entropys': entropys,
-                'advantages': advantages.detach(),
-                'returns': returns.detach()
-            }
-            self.buffer.append(batch)
-        return [s['prompt_nodes'] for s in states],rewards
+            return state, nodes
+        rewards, values = torch.stack(rewards), torch.stack(values)
+        dones = torch.tensor(dones, device=self.device)
+        advantages, returns = self.compute_advantages(rewards, values, dones, gae_lambda=self.gae_lambda)
+        self.buffer.append({
+            'states': states,
+            'actions': actions,
+            'old_log_probs': torch.stack(log_probs).detach(),
+            'advantages': advantages.detach(),
+            'returns': returns.detach(),
+            'old_actor': self.old_actor
+        })
+        return nodes, rewards
     
     def compute_advantages(self, rewards, values, dones, gae_lambda=0.95):
-        T = rewards.size(1)
-        advantages = torch.zeros_like(rewards, device=self.device)
+        advantages = torch.zeros_like(rewards)
         last_gae = 0
-        for t in reversed(range(T)):
-            if t == T - 1:
-                next_value = torch.zeros_like(values[:, 0])
-                next_non_terminal = 1.0 - dones[:, t]
-            else:
-                next_value = values[:, t + 1]
-                next_non_terminal = 1.0 - dones[:, t]
-
-            delta = rewards[:, t] + self.gamma * next_value * next_non_terminal - values[:, t]
-            advantages[:, t] = last_gae = delta + self.gamma * gae_lambda * next_non_terminal * last_gae
-
+        for t in reversed(range(rewards.size(0))):
+            next_value = values[t + 1] if t + 1 < values.size(0) else 0
+            delta = rewards[t] + self.gamma * next_value * (1 - dones[t]) - values[t]
+            last_gae = delta + self.gamma * gae_lambda * (1 - dones[t]) * last_gae
+            advantages[t] = last_gae
         returns = advantages + values
-        advantages = (advantages - advantages.mean(dim=1,keepdim=True)) / (advantages.std(dim=1,keepdim=True) + 1e-8)
+        advantages = (advantages - advantages.mean()) / (advantages.std(unbiased=False) + 1e-8)
         return advantages, returns
 
     def get_reward(self,state,graph_batch,central_nodes):
@@ -130,75 +111,32 @@ class INPPOGraphAgent:
         return episode_rewards
 
     def update(self, kl_threshold):
-        if not self.buffer:
-            return
-
-        all_states, all_actions = [], []
-        all_old_log_probs, all_advantages, all_returns, all_entropys = [], [], [], []
-       
         for batch in self.buffer:
-            all_states.extend(batch['states'])         
-            all_actions.extend(batch['actions'])
-            all_old_log_probs.append(batch['old_log_probs'].view(-1))  
-            all_advantages.append(batch['advantages'])     
-            all_returns.append(batch['returns'])           
-            all_entropys.append(batch['entropys'].view(-1)) 
-
-        all_old_log_probs = torch.cat(all_old_log_probs, dim=0) 
-        all_entropys = torch.cat(all_entropys, dim=0)           
-
-        all_advantages = torch.cat(all_advantages, dim=0)        
-        all_returns = torch.cat(all_returns, dim=0)           
-
-        mean_advantages = all_advantages.mean(dim=0)            
-        mean_returns = all_returns.mean(dim=0)                  
-
-        inppo_incremental_steps = all_old_log_probs.size(0)
-        assert inppo_incremental_steps == mean_advantages.size(0), f"Steps mismatch: old_log_prob {inppo_incremental_steps}, adv {mean_advantages.size(0)}"
-
-        perm = torch.randperm(inppo_incremental_steps)
-        for start in range(0, inppo_incremental_steps, self.inppo_trajectory_length):
-            end = start + self.inppo_trajectory_length
-            mb_idx = perm[start:end]
-
-            step_graph_embs = [all_states[idx]['graph_embs'] for idx in mb_idx]  
-            new_values = torch.stack([self.critic(g_embs).squeeze().mean() for g_embs in step_graph_embs]) 
-            new_log_prob,new_entropy=[],[]
-            
-            for g_embs in step_graph_embs:
-                _, prob, entropy,_=self.actor(g_embs)          
-                new_log_prob.append(prob)
-                new_entropy.append(entropy)
-            new_log_prob,new_entropy=torch.stack(new_log_prob),torch.stack(new_entropy)
-                  
-
-            old_log_prob = all_old_log_probs[mb_idx]                    
-            adv = mean_advantages[mb_idx]                                
-            returns = mean_returns[mb_idx]
-
-            ratio = torch.exp(new_log_prob - old_log_prob)
-            surr1 = ratio * adv
-            surr2 = torch.clamp(ratio, 1.0 - self.clip_param, 1.0 + self.clip_param) * adv
-            policy_loss = -torch.min(surr1, surr2)                      
-            policy_loss = policy_loss.mean() - self.coeff_ent * new_entropy.mean()
-
-            value_loss = F.mse_loss(new_values, returns)
-
-            loss = policy_loss + value_loss
-            #print(f'policy_loss:{policy_loss},value_loss:{value_loss}')
-         
-            approx_kl = (old_log_prob - new_log_prob).mean().item()
-            if approx_kl > kl_threshold:
-                #print(f"Early stopping due to KL {approx_kl:.4f}")
-                self.buffer = []
-                return
-
-       
-            self.optimizer.zero_grad()
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(list(self.actor.parameters()) + list(self.critic.parameters()), 0.5)
-            self.optimizer.step()
-
+            states, actions = batch['states'], batch['actions']
+            indices = torch.randperm(len(states))
+            for start in range(0, len(states), self.inppo_trajectory_length):
+                with torch.no_grad():
+                    kl = torch.stack([self.actor.kl_divergence(batch['old_actor'], s['graph_embs'], s['prompt_nodes']) for s in states]).mean()
+                if kl.item() > kl_threshold:
+                    break
+                mb_idx = indices[start:start + self.inppo_trajectory_length]
+                log_probs, entropys, values = [], [], []
+                for idx in mb_idx:
+                    state = states[idx]
+                    log_prob, entropy = self.actor.evaluate(state['graph_embs'], state['prompt_nodes'], actions[idx])
+                    log_probs.append(log_prob)
+                    entropys.append(entropy)
+                    values.append(self.critic(state['graph_embs']).mean())
+                ratio = torch.exp(torch.stack(log_probs) - batch['old_log_probs'][mb_idx])
+                advantages = batch['advantages'][mb_idx]
+                surr1 = ratio * advantages
+                surr2 = torch.clamp(ratio, 1 - self.clip_param, 1 + self.clip_param) * advantages
+                policy_loss = -torch.min(surr1, surr2).mean() - self.coeff_ent * torch.stack(entropys).mean()
+                value_loss = F.mse_loss(torch.stack(values), batch['returns'][mb_idx])
+                self.optimizer.zero_grad()
+                (policy_loss + value_loss).backward()
+                torch.nn.utils.clip_grad_norm_(self.actor.policy_parameters() + list(self.critic.parameters()), 0.5)
+                self.optimizer.step()
         self.buffer = []
 
 
@@ -253,7 +191,9 @@ class CRPOAgent:
             reward=self.get_reward(state,graph_batch)
             rewards.append(reward)
             self.connection_samples.append({
-                'old_log_prob': log_prob_old, 
+                'actions': self.env.connection_actions,
+                'old_probs': self.env.connection_probs,
+                'old_log_prob': log_prob_old.detach(), 
                 'entropy': entropy_old,
                 'reward': reward
             })
@@ -266,46 +206,31 @@ class CRPOAgent:
     def compute_group_advantages(self):
     
         rewards = torch.stack([sample['reward'] for sample in self.connection_samples])  
-        group_mean,group_std = rewards.mean(dim=0, keepdim=True),rewards.std(dim=0,keepdim=True)+1e-8 
+        group_mean,group_std = rewards.mean(dim=0, keepdim=True),rewards.std(dim=0,keepdim=True,unbiased=False)+1e-8 
         advantages = (rewards - group_mean)/group_std             
         for i, sample in enumerate(self.connection_samples):
             sample['advantage'] = advantages[i].to(self.device)
 
     def update_connection_policy(self, graph_batch):
-        node_embs = [
-            graph_batch[i].x[graph_batch[i].subgraph_idx]
-            for i in range(graph_batch.num_graphs)
-        ]
-
+        node_embs = torch.stack([graph_batch[i].x[graph_batch[i].subgraph_idx] for i in range(graph_batch.num_graphs)])
         num_samples = len(self.connection_samples)
-        batch_size = getattr(self, 'crpo_group_size', num_samples) 
-        indices = torch.randperm(num_samples) 
-
-    
-        for start in range(0, num_samples, batch_size):
-            end = min(start + batch_size, num_samples)
-            batch_idx = indices[start:end]
-
+        indices = torch.randperm(num_samples)
+        for start in range(0, num_samples, self.crpo_group_size):
+            with torch.no_grad():
+                self.connection_policy(node_embs, self.env.current_prompt_features, actions=self.connection_samples[0]['actions'])
+                kl = self.connection_policy.kl_divergence(self.connection_samples[0]['old_probs'])
+            if kl.mean().item() > self.kl_threshold:
+                break
+            batch_idx = indices[start:start + self.crpo_group_size]
             total_loss = 0.0
-
             for idx in batch_idx:
                 sample = self.connection_samples[idx]
-                old_log_prob = sample['old_log_prob'].detach()
-                advantage = sample['advantage'].detach()
-
-                _, new_log_prob, entropy = self.connection_policy(
-                    torch.stack(node_embs), self.env.current_prompt_features, training=True
-                )
-                ratio = torch.exp(new_log_prob - old_log_prob)
-
-              
+                _, new_log_prob, entropy = self.connection_policy(node_embs, self.env.current_prompt_features, actions=sample['actions'])
+                ratio = torch.exp(new_log_prob - sample['old_log_prob'])
+                advantage = sample['advantage']
                 surr1 = ratio * advantage
                 surr2 = torch.clamp(ratio, 1 - self.clip_param, 1 + self.clip_param) * advantage
-                policy_loss = -torch.min(surr1, surr2).mean()
-                entropy_bonus =self.coeff_ent * entropy.mean()
-                total_loss += policy_loss - entropy_bonus
-                #print(f'[CRPO] |  loss: {total_loss.item():.6f}, policy_loss:{policy_loss.item():.6f}  | entropy_loss:{entropy_bonus.item():.6f} | L1_loss:{L1_loss.item():.6f}')
-
+                total_loss += -torch.min(surr1, surr2).mean() - self.coeff_ent * entropy.mean()
             total_loss /= len(batch_idx)
             self.optimizer.zero_grad()
             total_loss.backward()
@@ -337,6 +262,7 @@ class MultiStageAgent:
             inppo_value_lr=config['inppo_value_lr'],
             task_lr=config['task_lr'],
             gamma=config['gamma'],
+            gae_lambda=config.get('gae_lambda', 0.95),
             clip_param=config['clip_param'],
             coeff_ent=config['coeff_ent'],
             inppo_trajectory_length=config['inppo_trajectory_length']
@@ -359,10 +285,13 @@ class MultiStageAgent:
    
         self.task_optimizer = optim.Adam(task_layer.parameters(), lr=config['task_lr'])
         
+        self.crpo_agent.kl_threshold = config['connection_threshold']
         self.best_node_count = None
         self.best_prompt_features = None
     
     def collect_stage2_trajectories(self, inppo_incremental_steps, graph_batch):
+        self.task_layer.eval()
+        self.connection_policy.eval()
         nodes,rewards=self.inppo_agent.collect_trajectories(inppo_incremental_steps, graph_batch, self.connection_policy)
         return nodes,rewards
     
@@ -378,6 +307,7 @@ class MultiStageAgent:
         self.critic.eval()
         self.task_layer.eval()
         self.connection_policy.train()
+        self.inppo_agent.collect_trajectories(self.config['inppo_incremental_steps'], graph_batch, self.connection_policy, eval_flag=True)
         node_count = self.env.current_prompt_nodes
         prompt_features = self.env.current_prompt_features
         return self.crpo_agent.optimize_connections(graph_batch, node_count, prompt_features)
@@ -389,7 +319,7 @@ class MultiStageAgent:
         self.connection_policy.eval()
        
         with torch.no_grad():
-            state,nodes=self.inppo_agent.collect_trajectories(inppo_incremental_steps,graph_batch, self.connection_policy,eval_flag=True)
+            state,nodes=self.inppo_agent.collect_trajectories(inppo_incremental_steps,graph_batch, self.connection_policy,eval_flag=True,initialize=True)
        
         if train:
             if self.graph_state:
